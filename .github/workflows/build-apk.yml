@@ -3,7 +3,11 @@ name: Parsel Blok APK/AAB derle
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'site/**'
   pull_request:
+    paths-ignore:
+      - 'site/**'
   workflow_dispatch: {}
 
 # Release oluşturmak için yazma izni gerekiyor. Derlenen dosyalar repoya commit edilmez.
