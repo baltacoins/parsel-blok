@@ -157,6 +157,7 @@ svg{display:block;width:100%;height:auto;touch-action:manipulation}
   <header>
     <div class="logo"><span class="cube"></span>Parsel Blok</div>
     <div style="display:flex;gap:6px">
+      <button class="iconbtn" id="shareBtn" title="Paylaş ve puanla" aria-label="Paylaş ve puanla">⭐</button>
       <button class="iconbtn" id="helpBtn">?</button>
       <button class="iconbtn" id="newBtn">Yeni</button>
     </div>
@@ -608,12 +609,15 @@ function showRumor(){
 const TUTK='parselBlok_tut';
 function tutAc(){try{return localStorage.getItem(TUTK)!=='1'}catch(e){return true}}
 const TUT=[
-  {m:'👋 Hoş geldin! Önce haritadan <b>satılık bir parsel</b> seç.',ok:()=>sel!==null&&st.ps[sel].own===null,hl:'.mapbox'},
+  {m:'👋 Hoş geldin! Amacın 30 gün sonunda rakiplerden yüksek <b>net değer</b>. Önce haritadan <b>satılık bir parsel</b> seç.',ok:()=>sel!==null&&st.ps[sel].own===null,hl:'.mapbox'},
   {m:'Tapu kapalı: imar durumu ve tapu kaydı gizli. İstersen <b>🔍 Ekspertiz</b> yaptır, istersen şansını dene ve <b>Satın al</b>.',ok:()=>mine().length>0,hl:'#panel .acts'},
   {m:'Parsel senin! Ot ve çöp her gün artar; %75’i geçerse belediye ceza keser. <b>🌾 Otları biç</b> ya da <b>🧹 bakım ekibi</b> tut.',ok:()=>!!st.tutB||mine().some(p=>p.ekip),hl:'#panel .acts'},
   {m:'Bina <b>kira</b> getirir. İmarına uygun bir bina yap. İmar uymuyorsa imar başvurusu yap ya da bu adımı atla.',ok:()=>mine().some(p=>p.bina),hl:'#panel'},
+  {m:'Haritanın altındaki katmanlarla şehri farklı gözle gör. <b>İmar</b> katmanına dokun: hangi parsele ne yapılabileceğini görürsün.',ok:()=>layer==='imar',hl:'#layers'},
+  {m:'Paran yetmezse banka var. <b>Banka</b> sekmesini aç: parsellerini teminat gösterip kredi çekebilirsin, ama faiz her gün işler.',ok:()=>tab==='banka',hl:'#tabs'},
+  {m:'Şimdi <b>Belediye</b> sekmesine bak. 10. ve 20. gün sonunda seçim var; başkan olan imar ve altyapı kararlarını verir.',ok:()=>tab==='belediye',hl:'#tabs'},
   {m:'Hamlelerin bitince <b>Günü Bitir</b>: kira gelir, rakipler oynar.',ok:()=>st.gun>st.tut.g0,hl:'#endBtn'},
-  {m:'Son olarak: <b>🔨 İhale</b> satırında bakımsız parseller açık artırmaya düşer, <b>🗣️ söylentiler</b> bölge değerini uçurabilir, komşu parsellerini <b>🧩 birleştirip</b> Site ya da AVM yapabilirsin. 10. gün sonunda seçim var. Bol kazanç!',ok:()=>false,hl:'#strip',son:1}
+  {m:'Son olarak: <b>🔨 İhale</b> satırında bakımsız parseller açık artırmaya düşer, <b>🗣️ söylentiler</b> bölge değerini uçurabilir, komşu parsellerini <b>🧩 birleştirip</b> Site ya da AVM yapabilirsin. Bol kazanç!',ok:()=>false,hl:'#strip',son:1}
 ];
 function renderCoach(){
   const c=document.getElementById('coach'); document.querySelectorAll('.pulse').forEach(e=>e.classList.remove('pulse'));
@@ -985,10 +989,11 @@ document.getElementById('panel').addEventListener('click',e=>{
   if(A[a]) A[a](p);
 });
 document.getElementById('coach').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b||!st||!st.tut)return;
-  if(b.dataset.c==='skip') st.tut.s++; else { st.tut=null; try{localStorage.setItem(TUTK,'1')}catch(x){} }
+  if(b.dataset.c==='skip') st.tut.s++; else { if(TUT[st.tut.s].son) toast('🎓 Öğretici tamamlandı. Hepsi bu kadar!'); st.tut=null; try{localStorage.setItem(TUTK,'1')}catch(x){} }
   save(); render()});
 document.getElementById('endBtn').addEventListener('click',()=>{ if(!st) return; if(st.over) showEnd(); else endTurn() });
 document.getElementById('helpBtn').addEventListener('click',showHelp);
+document.getElementById('shareBtn').addEventListener('click',()=>{M.dataset.skor='';showShare()});
 document.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
   const open=M.classList.contains('show');
@@ -1004,6 +1009,8 @@ M.addEventListener('click',e=>{
   const m=b.dataset.m;
   if(m.startsWith('ak_')){ const k=m.slice(3); if(k==='cek') return aucCek(); if(k==='ok'){auc=null;closeModal();return} return aucBid(+k) }
   if(m==='kulis') return kulis();
+  if(m==='rate') return rateApp();
+  if(m==='share') return shareApp(M.dataset.skor);
   if(m==='tut'){ if(st){st.tut={s:0,g0:st.gun};save();closeModal();render()} return }
   if(m==='new') return showStart(!!st);
   if(m==='help') return showHelp();
@@ -1059,10 +1066,32 @@ function showEnd(){
   const win=rows[0].o===OWN[0];
   qmodal('<h2>'+(win?'🏆 Kazandın!':'Oyun bitti')+'</h2><p>'+MAXGUN+' günün sonunda net değer sıralaması ('+ZOR[st.zor].ad+'):</p>'+
     rows.map((r,j)=>'<div class="rank"><b>'+(j+1)+'.</b><span class="sw" style="background:'+r.o.renk+'"></span><div class="n"><b>'+r.o.ad+'</b></div><b>'+fmt(r.n)+'</b></div>').join('')+
+    '<div class="acts"><button class="btn" data-m="share">📤 Skorunu paylaş</button>'+(win?'<button class="btn" data-m="rate">⭐ Puanla</button>':'<span></span>')+'</div>'+
     '<div class="acts"><button class="btn" data-m="close">Haritaya bak</button><button class="btn pri" data-m="new">Yeni oyun</button></div>');
+  M.dataset.skor=win?fmt(rows[0].n):'';
 }
 let tt,tq=[],tf=null;
 function toast(m){tq.push(m);if(tf)return;tf=setTimeout(()=>{tf=null;const t=document.getElementById('toast');t.textContent=tq.join('\n');const n=tq.length;tq=[];t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2200+n*900)},0)}
+
+/* ---------- paylaş ve puanla ---------- */
+const PKG='com.parselblok.app', STORE='https://play.google.com/store/apps/details?id='+PKG;
+function showShare(){
+  modal('<h2>⭐ Parsel Blok’u sevdin mi?</h2><p style="font-size:14px;margin:0 0 10px">Puanın ve yorumun oyunu daha çok kişiye ulaştırır. Arkadaşlarına da gönderebilirsin.</p>'+
+    '<button class="btn pri" style="width:100%;margin-bottom:8px" data-m="rate">⭐ Play Store’da puanla<small>Yorum yazmak 1 dakika sürer</small></button>'+
+    '<button class="btn" style="width:100%;margin-bottom:8px" data-m="share">📤 Arkadaşınla paylaş<small>WhatsApp, Telegram, SMS…</small></button>'+
+    '<button class="btn" style="width:100%" data-m="close">Kapat</button>');
+}
+function rateApp(){ const C=window.Capacitor; if(C&&C.isNativePlatform&&C.isNativePlatform()) location.href=STORE; else window.open(STORE,'_blank','noopener') }
+async function shareApp(skor){
+  const text=(skor?'Parsel Blok’ta '+skor+' net değerle şehrin emlak kralı oldum! ':'')+'Arsa al, ihalede rakibini geç, belediye başkanı ol: Parsel Blok 🏡';
+  const C=window.Capacitor, P=C&&C.Plugins&&C.Plugins.Share;
+  try{
+    if(P&&C.isNativePlatform&&C.isNativePlatform()){ await P.share({title:'Parsel Blok',text,url:STORE,dialogTitle:'Parsel Blok’u paylaş'}); return }
+    if(navigator.share){ await navigator.share({title:'Parsel Blok',text,url:STORE}); return }
+  }catch(e){ if(e&&/cancel|abort/i.test((e.name||'')+(e.message||''))) return }
+  try{ await navigator.clipboard.writeText(text+' '+STORE); toast('🔗 Bağlantı kopyalandı') }
+  catch(e){ toast(STORE) }
+}
 
 /* ---------- kayıt ---------- */
 const SK='parselBlok_v1';
