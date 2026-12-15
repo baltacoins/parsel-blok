@@ -3,6 +3,8 @@
 Altıgen parselli bir şehirde arsa yatırımı ve belediyecilik üzerine Türkçe strateji oyunu.
 Oyunun tamamı `www/index.html` içinde tek dosya; **Capacitor** bunu Android'de native bir uygulama olarak çalıştırır.
 
+Tanıtım sitesi: https://parselblok.com (kaynak `site/`, Cloudflare Pages `main`'den otomatik yayınlar).
+
 ## Klasörler
 
 | Yol | İçerik |
